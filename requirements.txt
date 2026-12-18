@@ -1,0 +1,23 @@
+# ── Ядро (работает и без этого, но со сниженным функционалом) ──
+
+# Речь: распознавание
+faster-whisper>=1.0.0
+sounddevice>=0.4.6
+numpy>=1.24
+
+# Речь: диктор Piper TTS (натурный голос)
+piper-tts>=1.2.0
+
+# Активация по ключевому слову
+openwakeword>=0.6.0
+
+# ── Управление системой ──
+pyautogui>=0.9.54
+pygetwindow>=0.0.9 ; sys_platform == "win32"
+pycaw>=20240210 ; sys_platform == "win32"
+comtypes ; sys_platform == "win32"
+
+# ── GUI и трей ──
+PySide6>=6.6
+pystray>=0.19
+Pillow>=10.0
