@@ -1,0 +1,77 @@
+{
+  "mode": "script",
+  "language": "ru",
+
+  "ai": {
+    "provider": "gemini",
+    "gemini": {
+      "api_key": "",
+      "model": "gemini-2.5-flash"
+    },
+    "openai": {
+      "base_url": "https://openrouter.ai/api/v1",
+      "api_key": "",
+      "model": "google/gemini-2.0-flash-001"
+    },
+    "temperature": 0.6,
+    "max_history": 20
+  },
+
+  "stt": {
+    "engine": "faster-whisper",
+    "model": "small",
+    "language": "ru",
+    "device": "auto",
+    "energy_threshold": 250,
+    "silence_timeout": 1.2,
+    "max_recording": 20
+  },
+
+  "tts": {
+    "engine": "piper",
+    "voice_path": "voices/ru_RU-irina-medium.onnx",
+    "sample_rate": 22050
+  },
+
+  "wake": {
+    "enabled": true,
+    "models": ["hey_jarvis"],
+    "threshold": 0.5
+  },
+
+  "weather": {
+    "default_city": "Frankfurt"
+  },
+
+  "home_assistant": {
+    "url": "",
+    "token": "",
+    "light_entity": "light.living_room"
+  },
+
+  "plugins_dir": "plugins",
+
+  "custom_commands": [
+    {
+      "name": "vpn_on",
+      "patterns": ["включи впн", "включить впн", "vpn on"],
+      "description": "Включить VPN",
+      "type": "shell",
+      "run": "powershell -ExecutionPolicy Bypass -File C:\\vpn\\start.ps1"
+    },
+    {
+      "name": "vpn_off",
+      "patterns": ["выключи впн", "отключи впн", "vpn off"],
+      "description": "Выключить VPN",
+      "type": "shell",
+      "run": "powershell -ExecutionPolicy Bypass -File C:\\vpn\\stop.ps1"
+    },
+    {
+      "name": "steam",
+      "patterns": ["открой стим"],
+      "description": "Запустить Steam",
+      "type": "shell",
+      "run": "start steam://open/games"
+    }
+  ]
+}

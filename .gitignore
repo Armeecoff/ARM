@@ -1,0 +1,18 @@
+# Локальные настройки и данные
+config.json
+data/
+voices/
+*.db
+*.onnx
+*.onnx.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Системное
+.DS_Store
+Thumbs.db
