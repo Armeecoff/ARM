@@ -23,6 +23,7 @@ class Transcriber:
         self._model_error: Optional[str] = None
         self._lock = threading.Lock()
         self._mic_error_reported = False
+        self._cpu_fallback_done = False
         # stt.input_device: индекс (0, 1, ...) или имя устройства для записи
         dev = self.cfg.get("input_device")
         if isinstance(dev, str) and dev.strip().isdigit():
@@ -176,7 +177,21 @@ class Transcriber:
             )
             return " ".join(s.text.strip() for s in segments).strip()
         except Exception as e:
+            low = str(e).lower()
+            # GPU без CUDA-библиотек (cublas64/cudnn) → автоматически на CPU
+            if (not self._cpu_fallback_done
+                    and any(k in low for k in ("cublas", "cudnn", "cuda"))):
+                self._cpu_fallback_done = True
+                print("[АРМ] GPU недоступен (нет CUDA-библиотек) — "
+                      "переключаю распознавание на CPU.")
+                self.cfg["device"] = "cpu"
+                self._model = None
+                return self.transcribe(audio)
             print(f"[АРМ] Ошибка распознавания: {e}")
+            if any(k in low for k in ("cublas", "cudnn", "cuda")):
+                print("      Для работы на GPU установите CUDA-библиотеки: "
+                      "python -m pip install nvidia-cublas-cu12 nvidia-cudnn-cu12 "
+                      "и задайте stt.device=\"cuda\" в config.json.")
             return ""
 
     def listen(self) -> str:

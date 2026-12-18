@@ -25,7 +25,7 @@ DEFAULTS: dict[str, Any] = {
         "engine": "faster-whisper",
         "model": "small",
         "language": "ru",
-        "device": "auto",
+        "device": "cpu",
         "energy_threshold": 250,
         "silence_timeout": 1.2,
         "max_recording": 20,
