@@ -65,7 +65,8 @@ class Transcriber:
             if not self._mic_error_reported:
                 self._mic_error_reported = True
                 print(f"[АРМ] Микрофон недоступен: {e}")
-                print("      Установите: pip install sounddevice")
+                print("      Установите: python -m pip install sounddevice "
+                      "(точный путь Python печатается при запуске АРМ)")
             return None
 
         sr = 16000

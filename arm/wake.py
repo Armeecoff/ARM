@@ -32,8 +32,8 @@ class WakeWord:
             self._available = True
         except Exception as e:
             print(f"[АРМ] Ключевое слово недоступно: {e}.")
-            print("      Установите: pip install openwakeword "
-                  "(или pip install -r requirements.txt).")
+            print("      Установите: python -m pip install openwakeword "
+                  "(см. подсказку выше с точным путём Python).")
             print("      Без него работает кнопка «Голос» и Enter в консоли.")
             self._available = False
         return self._available

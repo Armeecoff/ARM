@@ -37,12 +37,53 @@ def parse_args(argv=None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def _preflight() -> None:
+    """Проверить зависимости и напечатать точную команду установки.
+
+    Частая проблема на Windows: пакеты ставятся через `pip` в один Python,
+    а запускается `python` из другой установки — тогда модули «не найдены».
+    """
+    import importlib.util
+    import sys
+
+    from arm.config import ROOT
+
+    needed = [
+        ("PySide6", "GUI-окно"),
+        ("sounddevice", "запись с микрофона"),
+        ("numpy", "обработка звука"),
+        ("faster_whisper", "распознавание речи (STT)"),
+        ("openwakeword", "активация по ключевому слову"),
+        ("pystray", "иконка в трее"),
+        ("PIL", "иконка трея (Pillow)"),
+    ]
+    missing = [(m, d) for m, d in needed
+               if importlib.util.find_spec(m) is None]
+    if not missing:
+        return
+
+    print(f"[АРМ] Python: {sys.executable}  (версия {sys.version.split()[0]})")
+    for m, d in missing:
+        print(f"      не установлен {m} — {d}")
+    req = ROOT / "requirements.txt"
+    if req.exists():
+        cmd = f'"{sys.executable}" -m pip install -r "{req}"'
+    else:
+        cmd = (f'"{sys.executable}" -m pip install '
+               + " ".join(m for m, _ in missing))
+    print(f"      Установите: {cmd}")
+    print("      Запускайте именно python -m pip (а не просто pip) — "
+          "иначе пакеты\n      попадут в другой интерпретатор, "
+          "чем тот, который запускает АРМ.")
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
 
     from arm.config import load_config
     from arm.assistant import Assistant
 
+    _preflight()
     cfg = load_config(args.config)
     if args.mode:
         cfg["mode"] = args.mode
