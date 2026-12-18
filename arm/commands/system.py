@@ -28,6 +28,99 @@ _APP_ALIASES = {
 }
 
 
+def _registry_app_path(name: str) -> str | None:
+    """App Paths в реестре Windows (туда many программ регистрируют имя)."""
+    if not IS_WIN:
+        return None
+    try:
+        import winreg
+    except ImportError:
+        return None
+    key_name = name if name.lower().endswith(".exe") else name + ".exe"
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+            try:
+                with winreg.OpenKey(
+                        hive,
+                        r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\\"
+                        + key_name,
+                        0, winreg.KEY_READ | view) as k:
+                    val, _ = winreg.QueryValueEx(k, "")
+                    if val and Path(val).exists():
+                        return val
+            except OSError:
+                continue
+    return None
+
+
+def _find_app_file(name: str) -> str | None:
+    """Искать файл/ярлык приложения: путь, PATH, реестр, Рабочий стол, Пуск."""
+    if not name:
+        return None
+    # точный путь (относительный или абсолютный)
+    for cand in (name, str(Path.cwd() / name)):
+        if Path(cand).exists():
+            return cand
+    # PATH
+    w = shutil.which(name)
+    if w:
+        return w
+    # реестр App Paths (Windows)
+    reg = _registry_app_path(name)
+    if reg:
+        return reg
+    if not IS_WIN:
+        return None
+    # ярлыки: Рабочий стол, меню «Пуск», пользовательские программы
+    stem = Path(name).stem.lower()
+    wanted_ext = (".exe", ".lnk", ".bat", ".cmd", ".ps1")
+    search_dirs = [
+        Path.home() / "Desktop",
+        Path.home() / "AppData/Roaming/Microsoft/Windows/Start Menu/Programs",
+        Path("C:/ProgramData/Microsoft/Windows/Start Menu/Programs"),
+        Path.home() / "AppData/Local/Programs",
+    ]
+    for d in search_dirs:
+        if not d.exists():
+            continue
+        try:
+            for f in d.rglob("*"):
+                if (f.suffix.lower() in wanted_ext
+                        and f.stem.lower() == stem):
+                    return str(f)
+        except OSError:
+            continue
+    return None
+
+
+def _launch_app(name: str) -> bool:
+    """Запустить приложение. True — если удалось."""
+    path = _find_app_file(name)
+    if not path:
+        return False
+    try:
+        if IS_WIN:
+            os.startfile(path)  # noqa: S606
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path],
+                             stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+        else:
+            subprocess.Popen([path],
+                             stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        return True
+    except Exception:
+        try:
+            subprocess.Popen([path],
+                             stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+            return True
+        except Exception:
+            return False
+
+
 def register(registry: CommandRegistry) -> None:
 
     # ───────────────────────── громкость ─────────────────────────
@@ -237,33 +330,53 @@ def register(registry: CommandRegistry) -> None:
                 webbrowser.open(url)
                 return f"Открываю {key}."
 
+        # это файл/путь — не путаем с сайтом (happ.exe ≠ домен .exe)
+        file_exts = (".exe", ".bat", ".cmd", ".com", ".ps1", ".msc", ".lnk",
+                     ".py", ".pdf", ".zip", ".rar", ".7z", ".docx", ".xlsx")
+        is_file_like = (low.endswith(file_exts) or "/" in target
+                        or "\\" in target
+                        or Path(target).exists()
+                        or (Path.cwd() / target).exists())
+
         # ссылка / сайт
-        if re.search(r"^[a-zа-я0-9-]+(\.[a-zа-я]{2,})(/.*)?$", low) or "://" in low:
+        if not is_file_like and (re.search(
+                r"^[a-zа-я0-9-]+(\.[a-zа-я]{2,})(/.*)?$", low)
+                or "://" in low):
             url = target if "://" in target else "https://" + target
             webbrowser.open(url)
             return f"Открываю {url}"
 
-        # программа
-        app = _APP_ALIASES.get(low, target)
-        if app:
-            try:
-                if IS_WIN:
-                    os.startfile(app)  # noqa: S606
-                elif sys.platform == "darwin":
-                    subprocess.Popen(["open", app])
-                else:
-                    exe = shutil.which(app) or app
-                    subprocess.Popen([exe],
-                                     stdout=subprocess.DEVNULL,
-                                     stderr=subprocess.DEVNULL)
-                return f"Запускаю {target}."
-            except Exception:
-                pass
-            if shutil.which(app):
-                subprocess.Popen([app])
-                return f"Запускаю {target}."
+        # программа: алиасы config.json (app_aliases) и встроенные
+        aliases = {}
+        try:
+            from arm import context
+            aliases = context.get_assistant().cfg.get("app_aliases") or {}
+        except Exception:
+            pass
+        for k, v in aliases.items():
+            if low == str(k).lower():
+                target = str(v)
+                break
+        else:
+            target = _APP_ALIASES.get(low, target)
 
-        # не нашли — ищем в интернете
+        launched = _launch_app(target)
+        if launched:
+            return f"Запускаю {target}."
+
+        looks_like_file = (
+            is_file_like
+            or target.lower().endswith((".exe", ".bat", ".cmd", ".ps1", ".com",
+                                        ".msc", ".lnk"))
+            or "/" in target or "\\" in target
+            or Path(target).exists()
+        )
+        if looks_like_file:
+            return (f"Не нашёл файл «{target}». Проверь имя или укажи путь "
+                    f"в config.json → app_aliases: "
+                    f'{{"{low}": "C:\\\\путь\\\\к\\\\{low}"}}')
+
+        # не программa и не ссылка — ищем в интернете
         url = "https://www.google.com/search?q=" + \
               re.sub(r"\s+", "+", target)
         webbrowser.open(url)

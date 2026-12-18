@@ -23,6 +23,17 @@ class Transcriber:
         self._model_error: Optional[str] = None
         self._lock = threading.Lock()
 
+    def available(self) -> bool:
+        """Можно ли голосово вводить команды (микрофон + распознавание)."""
+        if np is None:
+            return False
+        for mod in ("sounddevice", "faster_whisper"):
+            try:
+                __import__(mod)
+            except Exception:
+                return False
+        return True
+
     # ── модель ──
     def _load_model(self):
         with self._lock:

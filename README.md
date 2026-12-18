@@ -16,15 +16,17 @@ pip install -r requirements.txt
 cp config.example.json config.json   # и впишите API-ключ
 ```
 
-Минимальный запуск (без голоса, только команды текстом):
-
 ```bash
-python main.py --text
-python main.py --command "громкость 50"     # одна команда и выход
 python main.py                               # GUI (окно + анимация + трей)
+python main.py --text                        # консоль: текст, пустая строка (Enter) — голос
+python main.py --command "громкость 50"      # одна команда и выход
 python main.py --mode ai --text              # сразу в ИИ-режиме
 python main.py --no-wake                     # без активации по ключевому слову
 ```
+
+> Если видите `[АРМ] GUI недоступен (No module named 'PySide6')` —
+> зависимости не установлены: `pip install -r requirements.txt`.
+> В консоли голос работает так: нажмите Enter пустой строкой и говорите.
 
 ### API-ключ Gemini
 
@@ -72,6 +74,18 @@ python main.py --no-wake                     # без активации по к
 ```
 
 `type`: `shell` (любая команда ОС, можно `{query}` для хвоста фразы), `url`, `text`.
+
+Для запуска программ по имени, которые не видит система, добавьте алиас
+(иначе «открой happ.exe» без файла даст подсказку, а не веб-поиск):
+
+```json
+"app_aliases": {
+  "happ": "C:\\Users\\you\\AppData\\Local\\Programs\\happ\\happ.exe"
+}
+```
+
+АРМ ищет программы в PATH, в реестре (App Paths), на рабочем столе
+и в меню «Пуск» (ярлыки `.lnk`).
 
 ### 2. Плагином — файл в `plugins/`
 
