@@ -4,11 +4,12 @@ from __future__ import annotations
 import math
 import threading
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import (QBrush, QColor, QFont, QPainter, QPen,
                            QRadialGradient)
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QMainWindow,
-                               QPushButton, QTextEdit, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit,
+                               QMainWindow, QPushButton, QTextEdit,
+                               QVBoxLayout, QWidget)
 
 STATE_COLORS = {
     "idle":      QColor(59, 130, 246),
@@ -26,12 +27,10 @@ STATE_LABELS = {
 }
 
 
-from PySide6.QtCore import QObject  # noqa: E402
-
-
 class EventBridge(QObject):
     event = Signal(str, str)   # kind, payload
     wake = Signal()            # сработало ключевое слово
+    done = Signal()            # фоновая задача завершена
 
 
 class OrbWidget(QWidget):
@@ -179,6 +178,7 @@ class MainWindow(QMainWindow):
 
         bridge.event.connect(self.on_event)
         bridge.wake.connect(self.start_voice)
+        bridge.done.connect(self._done)
 
         self._refresh_mode()
         self._append("АРМ", "Готова. Скажите «помощь» или напишите команду.")
@@ -242,8 +242,7 @@ class MainWindow(QMainWindow):
                 self.bridge.event.emit("log", f"Ошибка: {e}")
             finally:
                 self.bridge.event.emit("state", "idle")
-                # вернуть кнопки в главное поток
-                QTimer.singleShot(0, self._done)
+                self.bridge.done.emit()  # вернуть кнопки в главный поток
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -307,7 +306,6 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
         self.assistant.close()
-        from PySide6.QtWidgets import QApplication
         QApplication.quit()
 
 
