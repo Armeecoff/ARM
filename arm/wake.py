@@ -27,12 +27,14 @@ class WakeWord:
             self._available = False
             return False
         try:
-            import sounddevice  # noqa: F401
-            from openwakeword.model import Model  # noqa: F401
+            __import__("sounddevice")
+            __import__("openwakeword.model")
             self._available = True
         except Exception as e:
-            print(f"[АРМ] Ключевое слово недоступно: {e}. "
-                  "Работаю по нажатию Enter.")
+            print(f"[АРМ] Ключевое слово недоступно: {e}.")
+            print("      Установите: pip install openwakeword "
+                  "(или pip install -r requirements.txt).")
+            print("      Без него работает кнопка «Голос» и Enter в консоли.")
             self._available = False
         return self._available
 

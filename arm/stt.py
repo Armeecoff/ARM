@@ -22,6 +22,12 @@ class Transcriber:
         self._model = None
         self._model_error: Optional[str] = None
         self._lock = threading.Lock()
+        self._mic_error_reported = False
+        # stt.input_device: индекс (0, 1, ...) или имя устройства для записи
+        dev = self.cfg.get("input_device")
+        if isinstance(dev, str) and dev.strip().isdigit():
+            dev = int(dev.strip())
+        self._input_device = dev if dev not in ("", None) else None
 
     def available(self) -> bool:
         """Можно ли голосово вводить команды (микрофон + распознавание)."""
@@ -56,7 +62,10 @@ class Transcriber:
         try:
             import sounddevice as sd
         except Exception as e:
-            print(f"[АРМ] Микрофон недоступен: {e}")
+            if not self._mic_error_reported:
+                self._mic_error_reported = True
+                print(f"[АРМ] Микрофон недоступен: {e}")
+                print("      Установите: pip install sounddevice")
             return None
 
         sr = 16000
@@ -76,7 +85,8 @@ class Transcriber:
 
         try:
             with sd.InputStream(samplerate=sr, blocksize=3000, dtype="int16",
-                                channels=1, callback=callback):
+                                channels=1, callback=callback,
+                                device=self._input_device):
                 while total < max_len:
                     try:
                         raw = q.get(timeout=0.2)
@@ -105,12 +115,42 @@ class Transcriber:
                     elif now - last_loud >= silence_timeout:
                         break
         except Exception as e:
-            print(f"[АРМ] Ошибка микрофона: {e}")
+            if not self._mic_error_reported:
+                self._mic_error_reported = True
+                print(f"[АРМ] Ошибка микрофона: {e}")
+                for line in self._mic_diagnostics():
+                    print("      " + line)
             return None
 
         if not chunks:
             return None
         return np.concatenate(chunks)
+
+    @staticmethod
+    def _mic_diagnostics() -> list[str]:
+        """Подсказки, почему микрофон не работает."""
+        hints = [
+            "Windows: Параметры → Конфиденциальность → Микрофон → "
+            "«Доступ к микрофону» должен быть ВКЛЮЧЁН.",
+            "Проверьте, что микрофон подключён и не занят другой программой.",
+        ]
+        try:
+            import sounddevice as sd
+            devs = sd.query_devices()
+            inputs = [(i, d) for i, d in enumerate(devs)
+                      if d.get("max_input_channels", 0) > 0]
+            if not inputs:
+                hints.insert(0, "Входных аудиоустройств не найдено — "
+                                "подключите микрофон.")
+            else:
+                names = "; ".join(f"{i}: {d['name'].strip()}"
+                                  for i, d in inputs[:5])
+                hints.insert(0, f"Найденные микрофоны: {names}. "
+                                "Нужный можно выбрать в config.json → "
+                                "stt.input_device (индекс или имя).")
+        except Exception as e:
+            hints.insert(0, f"Диагностика аудиоустройств недоступна: {e}")
+        return hints
 
     # ── распознавание ──
     def transcribe(self, audio: Optional[np.ndarray]) -> str:

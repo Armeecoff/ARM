@@ -51,10 +51,20 @@ class OrbWidget(QWidget):
             self.state = state
 
     def _tick(self) -> None:
-        self.phase = (self.phase + (4 if self.state != "idle" else 1.5)) % 360
-        self.update()
+        try:
+            self.phase = (self.phase + (4 if self.state != "idle" else 1.5)) % 360
+            self.update()
+        except RuntimeError:
+            # C++-объект виджета уже уничтожен (завершение работы) — глушим таймер
+            self._timer.stop()
 
     def paintEvent(self, event) -> None:
+        try:
+            self._paint_orb()
+        except RuntimeError:
+            pass  # виджет уничтожен во время отрисовки
+
+    def _paint_orb(self) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
@@ -188,15 +198,18 @@ class MainWindow(QMainWindow):
 
     # ── события от АРМ ──
     def on_event(self, kind: str, payload: str) -> None:
-        if kind == "state":
-            self.orb.set_state(payload)
-            self.status.setText(STATE_LABELS.get(payload, payload))
-        elif kind == "user":
-            self._append("Вы", payload)
-        elif kind == "assistant":
-            self._append("АРМ", payload)
-        elif kind == "log":
-            self._append("·", payload)
+        try:
+            if kind == "state":
+                self.orb.set_state(payload)
+                self.status.setText(STATE_LABELS.get(payload, payload))
+            elif kind == "user":
+                self._append("Вы", payload)
+            elif kind == "assistant":
+                self._append("АРМ", payload)
+            elif kind == "log":
+                self._append("·", payload)
+        except RuntimeError:
+            pass  # окно уже уничтожено
 
     def _append(self, who: str, text: str) -> None:
         self.log.append(f"<b style='color:#7aa2f7'>{who}:</b> {text}")
@@ -310,6 +323,16 @@ class MainWindow(QMainWindow):
 
 
 def run_gui(assistant, use_wake: bool = True) -> None:
+    # полные трейсбеки при исключениях в слотах Qt (иначе видно лишь начало)
+    import sys
+    import traceback as _tb
+
+    def _excepthook(t, v, tb):
+        _tb.print_exception(t, v, tb)
+        sys.stderr.flush()
+
+    sys.excepthook = _excepthook
+
     app = QApplication.instance() or QApplication([])
     app.setApplicationName("АРМ")
 
