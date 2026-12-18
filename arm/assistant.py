@@ -236,8 +236,13 @@ class Assistant:
     # ─────────────────── текстовый режим ───────────────────
     def run_text_loop(self) -> None:
         mode_name = "ИИ" if self.mode == "ai" else "обычный"
-        print(f"АРМ запущена (режим: {mode_name}). "
-              "Команда «помощь» — список команд, «выход» — выйти.")
+        print(f"АРМ запущена (режим: {mode_name}).")
+        print("Пишите команду текстом. Пустая строка (Enter) — голосовой ввод.")
+        print("Команда «помощь» — список команд, «выход» — выйти.")
+        voice_ok = self.transcriber.available()
+        if not voice_ok:
+            print("[Голос] Микрофон/распознавание не настроены: "
+                  "pip install -r requirements.txt")
         if self.ai is None and self.mode == "ai":
             print("[АРМ] API-ключ не задан — работаю в скриптовом режиме.")
             self.mode = "script"
@@ -248,12 +253,28 @@ class Assistant:
                 print("\nАРМ: до встречи!")
                 break
             if not line:
+                # пустая строка → голосовой ввод
+                if voice_ok:
+                    self._console_voice()
+                else:
+                    print("[Голос] Установите зависимости: "
+                          "pip install -r requirements.txt")
                 continue
             if line.lower() in ("выход", "exit", "quit", "q"):
                 print("АРМ: до встречи!")
                 break
             reply = self.process(line)
             self.say(reply)
+
+    def _console_voice(self) -> None:
+        """Одна голосовая реплика в консольном режиме (Enter → говорите)."""
+        print("Слушаю… говорите")
+        text = self.listen_once()
+        if not text:
+            print("[АРМ] Речь не распознана или микрофон недоступен.")
+            return
+        print(f"Вы (голос): {text}")
+        self.say(self.process(text))
 
     def close(self) -> None:
         self.wake.stop()

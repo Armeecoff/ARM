@@ -51,6 +51,10 @@
 
   "plugins_dir": "plugins",
 
+  "app_aliases": {
+    "happ": "C:\\Users\\user\\AppData\\Local\\Programs\\happ\\happ.exe"
+  },
+
   "custom_commands": [
     {
       "name": "vpn_on",

@@ -36,6 +36,7 @@ DEFAULTS: dict[str, Any] = {
     "weather": {"default_city": "Frankfurt"},
     "home_assistant": {"url": "", "token": "", "light_entity": "light.living_room"},
     "plugins_dir": "plugins",
+    "app_aliases": {},
     "custom_commands": [],
     "data_dir": "data",
 }

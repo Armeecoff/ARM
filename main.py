@@ -72,7 +72,10 @@ def main(argv=None) -> int:
     try:
         from arm.gui import run_gui
     except ImportError as e:
-        print(f"[АРМ] GUI недоступен ({e}) — перехожу в консоль.")
+        print(f"[АРМ] GUI недоступен ({e}).")
+        print("      Для GUI и голоса установите зависимости:")
+        print("      pip install -r requirements.txt")
+        print("      Перехожу в консоль.")
         try:
             assistant.run_text_loop()
         finally:
