@@ -16,15 +16,17 @@ pip install -r requirements.txt
 cp config.example.json config.json   # и впишите API-ключ
 ```
 
-Минимальный запуск (без голоса, только команды текстом):
-
 ```bash
-python main.py --text
-python main.py --command "громкость 50"     # одна команда и выход
 python main.py                               # GUI (окно + анимация + трей)
+python main.py --text                        # консоль: текст, пустая строка (Enter) — голос
+python main.py --command "громкость 50"      # одна команда и выход
 python main.py --mode ai --text              # сразу в ИИ-режиме
 python main.py --no-wake                     # без активации по ключевому слову
 ```
+
+> Если видите `[АРМ] GUI недоступен (No module named 'PySide6')` —
+> зависимости не установлены: `pip install -r requirements.txt`.
+> В консоли голос работает так: нажмите Enter пустой строкой и говорите.
 
 ### API-ключ Gemini
 
