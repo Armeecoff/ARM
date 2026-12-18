@@ -51,17 +51,49 @@ class WakeWord:
     def stop(self) -> None:
         self._stop.set()
 
+    # ── загрузка моделей ──
+    def _load_model(self):
+        """Скачать (при необходимости) и загрузить модели в ONNX.
+
+        На Windows tflite-runtime не устанавливается, поэтому явно
+        запрашиваем inference_framework="onnx" — иначе openWakeWord падает
+        с «Tried to import the tflite runtime ...».
+        """
+        import openwakeword
+        import openwakeword.utils  # noqa: F401
+        from openwakeword.model import Model
+
+        # один раз докачать модели (ONNX + TFLite, мелсектрограмма, embedding)
+        try:
+            openwakeword.utils.download_models()
+        except Exception as e:
+            print(f"[АРМ] Докачка моделей не удалась ({e}) — пробую "
+                  "использовать уже скачанные.")
+
+        try:
+            return Model(wakeword_models=list(self.models),
+                         inference_framework="onnx")
+        except Exception:
+            try:  # запасной путь: пусть библиотека сама выберет формат
+                return Model(wakeword_models=list(self.models))
+            except Exception as e:
+                print(f"[АРМ] Не удалось загрузить модели ключевых слов: {e}")
+                print("      Решение: python -m pip install -U openwakeword "
+                      "onnxruntime")
+                print("      (модели скачиваются с GitHub при первом запуске)")
+                print("      Кнопка «Голос» и Enter в консоли работают "
+                      "и без ключевого слова.")
+                return None
+
     # ── основной цикл ──
     def _loop(self, on_wake: Callable[[], None]) -> None:
         import numpy as np
         import sounddevice as sd
-        from openwakeword.model import Model
 
-        try:
-            model = Model(wakeword_models=self.models)
-        except Exception as e:
-            print(f"[АРМ] Не удалось загрузить модели ключевых слов: {e}")
+        model = self._load_model()
+        if model is None:
             return
+        print(f"[АРМ] Слушаю ключевое слово: {', '.join(self.models)} …")
 
         q: queue.Queue = queue.Queue()
 
@@ -70,7 +102,6 @@ class WakeWord:
 
         cooldown_until = 0.0
         import time
-        print(f"[АРМ] Слушаю ключевое слово: {', '.join(self.models)} …")
         try:
             with sd.InputStream(samplerate=16000, blocksize=1600, dtype="int16",
                                 channels=1, callback=callback):
