@@ -161,8 +161,15 @@ class Transcriber:
         if model is None:
             return ""
         try:
+            # faster-whisper (и его VAD Silero) ждут float32 в диапазоне
+            # [-1, 1]; микрофон отдаёт int16 → нормализуем
+            wav = np.asarray(audio)
+            if np.issubdtype(wav.dtype, np.integer):
+                wav = wav.astype(np.float32) / 32768.0
+            else:
+                wav = wav.astype(np.float32)
             segments, _info = model.transcribe(
-                audio,
+                wav,
                 language=self.cfg.get("language", "ru"),
                 beam_size=5,
                 vad_filter=True,
