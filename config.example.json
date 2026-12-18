@@ -24,7 +24,8 @@
     "device": "auto",
     "energy_threshold": 250,
     "silence_timeout": 1.2,
-    "max_recording": 20
+    "max_recording": 20,
+    "input_device": null
   },
 
   "tts": {
